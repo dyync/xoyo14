@@ -32,7 +32,7 @@ pipe = r.pipeline()
 async def update_timer():
     return f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')} bla"
 
-DOCKER_API_URL = f'http://container_backend:{os.getenv("BACKEND_PORT")}/docker'
+BACKEND_URL = f'http://container_backend:{os.getenv("BACKEND_PORT")}/docker'
 IMAGE_DEFAULT = f'/usr/src/app/image/sp5rk.png'
 VIDEO_DEFAULT = f'/usr/src/app/video/napoli.mp4'
 REQUEST_TIMEOUT = 300
@@ -41,7 +41,7 @@ def wait_for_backend():
     start_time = time.time()
     while time.time() - start_time < REQUEST_TIMEOUT:
         try:
-            response = requests.post(DOCKER_API_URL, json={"method": "list"}, timeout=REQUEST_TIMEOUT)
+            response = requests.post(BACKEND_URL, json={"method": "list"}, timeout=REQUEST_TIMEOUT)
             if response.status_code == 200:
                 print("Backend container is online.")
                 return True
@@ -196,11 +196,11 @@ async def get_disk_data():
 
 def docker_api(req_method,req_var):
     try:
-        global DOCKER_API_URL
+        global BACKEND_URL
         global docker_container_list
         
         if req_method == "list":
-            response = requests.post(DOCKER_API_URL, json={"method":req_method})
+            response = requests.post(BACKEND_URL, json={"method":req_method})
             res_json = response.json()
             docker_container_list = res_json.copy()
             if response.status_code == 200:
@@ -210,22 +210,22 @@ def docker_api(req_method,req_var):
                 return f'Error: {response.status_code}'
 
         if req_method == "logs":
-            response = requests.post(DOCKER_API_URL, json={"method":req_method,"model":req_var})
+            response = requests.post(BACKEND_URL, json={"method":req_method,"model":req_var})
             res_json = response.json()
             return ''.join(res_json["result_data"])
         
         if req_method == "start":
-            response = requests.post(DOCKER_API_URL, json={"method":req_method,"model":req_var})
+            response = requests.post(BACKEND_URL, json={"method":req_method,"model":req_var})
             res_json = response.json()
             return res_json
         
         if req_method == "stop":
-            response = requests.post(DOCKER_API_URL, json={"method":req_method,"model":req_var})
+            response = requests.post(BACKEND_URL, json={"method":req_method,"model":req_var})
             res_json = response.json()
             return res_json
         
         if req_method == "delete":
-            response = requests.post(DOCKER_API_URL, json={"method":req_method,"model":req_var})
+            response = requests.post(BACKEND_URL, json={"method":req_method,"model":req_var})
             res_json = response.json()
             return res_json
         
@@ -1454,7 +1454,7 @@ def get_time():
 def refresh_container():
     try:
         global docker_container_list
-        response = requests.post(DOCKER_API_URL, json={"method": "list"})
+        response = requests.post(BACKEND_URL, json={"method": "list"})
         docker_container_list = response.json()
         return docker_container_list
     
@@ -1599,7 +1599,7 @@ def llm_load(*params):
         
         req_params = VllmLoadComponents(*params)
 
-        response = requests.post(DOCKER_API_URL, json={
+        response = requests.post(BACKEND_URL, json={
             "method":req_params.method,
             "vllmcontainer":req_params.vllmcontainer,
             "image":req_params.image,
@@ -1638,7 +1638,7 @@ def llm_create(*params):
                 
         req_params = VllmCreateComponents(*params)
 
-        response = requests.post(DOCKER_API_URL, json={
+        response = requests.post(BACKEND_URL, json={
             "method":req_params.method,
             "container_name":req_params.container_name,
             "image":req_params.image,
@@ -1690,7 +1690,7 @@ def llm_prompt(*params):
             "max_tokens": 150
         }
 
-        response = requests.post(DOCKER_API_URL, json={
+        response = requests.post(BACKEND_URL, json={
             "method":"generate",
             "model":SELECTED_MODEL_ID,
             "vllmcontainer":getattr(req_params, "vllmcontainer", DEFAULTS_PROMPT["vllmcontainer"]),
@@ -2853,9 +2853,20 @@ if __name__ == "__main__":
         print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] @@@@ START DOCKER OK!')
 
         app = create_app()
+
         print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] @@@@ START VLLM XOO ...')
-        res_llm_startup = llm_load(*vllm_load_components.to_list())
-        print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] @@@@ VLLM START RES: {res_llm_startup} ...')
+        vllm_start_response = requests.post(BACKEND_URL, json={
+            "method":"load",
+            "vllmcontainer":"container_vllm_xoo",
+            "image":"xoo4foo/zzvllm52:latest",
+            "port":1370,
+            "model":"Qwen/Qwen2.5-1.5B-Instruct",
+            "tensor_parallel_size":2,
+            "gpu_memory_utilization":0.87,
+            "max_model_len":4096
+        }, timeout=60)
+
+        print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] @@@@ VLLM START RES: {vllm_start_response} ...')
 
         app.launch(server_name=f'{os.getenv("FRONTEND_IP")}', server_port=int(os.getenv("FRONTEND_PORT")))
     else:
