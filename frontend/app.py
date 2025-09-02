@@ -2775,7 +2775,11 @@ def create_app():
 
 
 
-        btn_load.then(
+        btn_load.click(
+            lambda: gr.update(value="Deploying huuh"),
+            None,
+            output_deploy
+        ).then(
             llm_load,
             vllm_load_components.to_list(),
             [output_deploy]
